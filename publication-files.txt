@@ -188,6 +188,7 @@ SwinIR/main_test_swinir.py
 SwinIR/models/network_swinir.py
 SwinIR/requirements-local.txt
 SwinIR/requirements-lock.txt
+SwinIR/test_checkpoints.py
 SwinIR/upscale_x2.py
 SwinIR/utils/util_calculate_psnr_ssim.py
 THIRD_PARTY.md

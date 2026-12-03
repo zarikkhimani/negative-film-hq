@@ -5,8 +5,8 @@ import numpy as np
 from collections import OrderedDict
 import os
 import torch
-import requests
 
+from download_model import ensure_checkpoint, verified_checkpoint
 from models.network_swinir import SwinIR as net
 from utils import util_calculate_psnr_ssim as util
 
@@ -24,6 +24,7 @@ def main():
     parser.add_argument('--large_model', action='store_true', help='use large model, only provided for real image sr')
     parser.add_argument('--model_path', type=str,
                         default='model_zoo/swinir/001_classicalSR_DIV2K_s48w8_SwinIR-M_x2.pth')
+    parser.add_argument('--model-sha256', help='Trusted SHA-256 for an unlisted checkpoint')
     parser.add_argument('--folder_lq', type=str, default=None, help='input low-quality test image folder')
     parser.add_argument('--folder_gt', type=str, default=None, help='input ground-truth test image folder')
     parser.add_argument('--tile', type=int, default=None, help='Tile size, None for no tile during testing (testing as a whole)')
@@ -32,15 +33,10 @@ def main():
 
     device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
     # set up model
-    if os.path.exists(args.model_path):
-        print(f'loading model from {args.model_path}')
-    else:
-        os.makedirs(os.path.dirname(args.model_path), exist_ok=True)
-        url = 'https://github.com/JingyunLiang/SwinIR/releases/download/v0.0/{}'.format(os.path.basename(args.model_path))
-        r = requests.get(url, allow_redirects=True)
-        print(f'downloading model {args.model_path}')
-        open(args.model_path, 'wb').write(r.content)
+    if not os.path.exists(args.model_path):
+        ensure_checkpoint(args.model_path, args.model_sha256)
 
+    print(f'loading model from {args.model_path}')
     model = define_model(args)
     model.eval()
     model = model.to(device)
@@ -186,7 +182,8 @@ def define_model(args):
                     mlp_ratio=2, upsampler='', resi_connection='1conv')
         param_key_g = 'params'
 
-    pretrained_model = torch.load(args.model_path, map_location='cpu', weights_only=True)
+    with verified_checkpoint(args.model_path, getattr(args, 'model_sha256', None)) as checkpoint:
+        pretrained_model = torch.load(checkpoint, map_location='cpu', weights_only=True)
     model.load_state_dict(pretrained_model[param_key_g] if param_key_g in pretrained_model.keys() else pretrained_model, strict=True)
 
     return model
